@@ -13,7 +13,6 @@ from thinc.api import Config, prefer_gpu, require_cpu, require_gpu  # noqa: F401
 from . import pipeline  # noqa: F401
 from . import util
 from .about import __version__  # noqa: F401
-from .cli.info import info  # noqa: F401
 from .errors import Errors
 from .glossary import explain  # noqa: F401
 from .language import Language
@@ -78,3 +77,26 @@ def blank(
     # We should accept both dot notation and nested dict here for consistency
     config = util.dot_to_dict(config)
     return LangClass.from_config(config, vocab=vocab, meta=meta)
+
+
+_LAZY_CLI_EXPORTS = {"cli", "displacy", "info", "training"}
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_CLI_EXPORTS - {"info"}:
+        from importlib import import_module
+
+        return import_module(f".{name}", __name__)
+    if name == "info":
+        from .cli.info import info
+
+        globals()["info"] = info
+        return info
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(globals().keys() | _LAZY_CLI_EXPORTS)
+
+
+__all__ = sorted({name for name in globals() if not name.startswith("_")} | _LAZY_CLI_EXPORTS)
