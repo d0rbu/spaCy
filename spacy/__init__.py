@@ -1,6 +1,7 @@
 import sys
+from importlib import import_module as _import_module
 from pathlib import Path
-from typing import Any, Dict, Iterable, Union
+from typing import Any, Dict, Iterable, List, Optional, Union
 
 # set library-specific custom warning handling before doing anything else
 from .errors import setup_default_warnings
@@ -13,7 +14,6 @@ from thinc.api import Config, prefer_gpu, require_cpu, require_gpu  # noqa: F401
 from . import pipeline  # noqa: F401
 from . import util
 from .about import __version__  # noqa: F401
-from .cli.info import info  # noqa: F401
 from .errors import Errors
 from .glossary import explain  # noqa: F401
 from .language import Language
@@ -78,3 +78,23 @@ def blank(
     # We should accept both dot notation and nested dict here for consistency
     config = util.dot_to_dict(config)
     return LangClass.from_config(config, vocab=vocab, meta=meta)
+
+
+def info(
+    model: Optional[str] = None,
+    *,
+    markdown: bool = False,
+    silent: bool = True,
+    exclude: Optional[List[str]] = None,
+    url: bool = False,
+) -> Union[str, dict]:
+    # Importing the CLI registers all commands. Only load it for callers that need it.
+    from .cli.info import info as implementation
+
+    return implementation(model, markdown=markdown, silent=silent, exclude=exclude, url=url)
+
+
+def __getattr__(name: str) -> Any:
+    if name == "cli":
+        return _import_module(".cli", __name__)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
